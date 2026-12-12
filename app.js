@@ -195,7 +195,8 @@ const ready=()=>$("add").disabled=$("newcat").disabled=$("newsub").disabled=$("b
    return}
  }catch(e){}
  $("mode").textContent="Offline copy: changes stay in this browser only.";items=local("cast");custom=local("cats");votes=local("votes");
- if(!items.length){try{const d=await(await fetch("data.json")).json();items=d.actors||[];custom=d.categories||[]}catch(e){}}
+ let seed=null;try{seed=await(await fetch("data.json")).json()}catch(e){}
+ if(seed){if(!items.length){items=seed.actors||[];custom=seed.categories||[]}else{const m=new Map((seed.actors||[]).map(a=>[a.id,a.img]));items.forEach(i=>{if(/^photos\//.test(i.img||"")&&m.get(i.id))i.img=m.get(i.id)})}}
  ready();render();
 })();
 $("drink").onclick=()=>{if(document.querySelector(".cheers"))return;const c=el("div","Negroni time!","cheers");c.setAttribute("role","status");document.body.append(c);setTimeout(()=>c.remove(),3000)};
