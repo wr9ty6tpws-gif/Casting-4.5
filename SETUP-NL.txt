@@ -1,0 +1,25 @@
+CASTING BOARD — TEAMVERSIE
+
+WAT DEZE VERSIE DOET
+- Inloggen met één gedeeld team-e-mailadres en wachtwoord.
+- Acteurs, categorieën, stemmen en opmerkingen worden in Supabase opgeslagen.
+- Ingelogde teamleden zien elkaars wijzigingen.
+- De bestaande acteurslijst wordt automatisch één keer geïmporteerd wanneer de tabel nog leeg is.
+
+EENMALIGE INSTELLING IN SUPABASE
+1. Open je Supabase-project.
+2. Ga naar SQL Editor → New query.
+3. Open supabase-setup.sql, kopieer de volledige inhoud en plak die in de SQL Editor. Klik Run.
+4. Ga naar Authentication → Users en maak één gebruiker aan voor het team.
+   Gebruik een gedeeld team-e-mailadres en een sterk wachtwoord.
+5. Zorg dat Email sign-in is ingeschakeld. Bevestig de gebruiker in het dashboard als Supabase daarom vraagt.
+6. Iedereen gebruikt vervolgens hetzelfde e-mailadres en wachtwoord op de website.
+
+WEBSITE PUBLICEREN
+Upload de inhoud van deze map naar je bestaande hosting. Laat index.html, app.js, style.css, data.json en de map photos bij elkaar staan.
+
+BELANGRIJK
+- Zet nooit een service_role- of secret-key in de website.
+- De publishable key is bedoeld voor gebruik in de browser. De tabellen zijn afgeschermd met Row Level Security: alleen ingelogde gebruikers kunnen gegevens lezen of wijzigen.
+- Iedereen met het gedeelde team-e-mailadres en wachtwoord kan het bord aanpassen. Deel die gegevens alleen met vertrouwde collega's.
+- Maak eerst een back-up van je huidige website voordat je de bestanden vervangt.

@@ -2,8 +2,10 @@
 const BASE=["Longlist","Shortlist","Audition","Cast"],$=i=>document.getElementById(i);
 let items=[],custom=[],col=null,cats=null,edit=null,sure=false,tab="Longlist",timer;
 const el=(t,txt,c)=>{const e=document.createElement(t);if(txt)e.textContent=txt;if(c)e.className=c;return e};
-let side=false;try{side=localStorage.getItem("view")==="side"}catch(e){}
+let side=false;
+try{side=localStorage.getItem("view")==="side"}catch(e){}
 let renaming=null,under="",votes=[],vcol=null,me="me",people=null,voting=null;
+try{me=localStorage.getItem("casting_device_id")||crypto.randomUUID();localStorage.setItem("casting_device_id",me)}catch(e){me="device-"+Math.random().toString(36).slice(2)}
 const picked=new Set();
 const tally=id=>["Yes","Maybe","No"].map(v=>[v,votes.filter(x=>x.actor===id&&x.vote===v).length]).filter(x=>x[1]).map(x=>x[1]+" "+x[0].toLowerCase()).join(", ");
 async function openVotes(i){
@@ -184,20 +186,92 @@ $("freset").onclick=()=>{FIL.forEach(k=>$(k).value="");render()};
 $("role").onchange=render;$("q").oninput=render;
 const ready=()=>$("add").disabled=$("newcat").disabled=$("newsub").disabled=$("bulk").disabled=false;
 (async()=>{
- try{const db=await window.claude?.use("db"),user=await window.claude?.use("user"),id=db&&await user?.id().catch(()=>null);
-  if(db){col=db.collection("actors");cats=db.collection("categories");$("mode").textContent="Team board: everyone you share it with sees these actors.";
-   if(id)me=id;people=user;vcol=db.collection("votes");
-   const err=()=>$("msg").textContent="Couldn’t load the board. Reopen the page to try again.";
-   cats.onSnapshot(s=>{custom=s.docs.map(d=>({...d.data()})).sort((a,b)=>String(a.id).localeCompare(String(b.id)));if(!$("add").disabled)render()},err);
-   vcol.onSnapshot(s=>{votes=s.docs.map(d=>({...d.data()}));if(!$("add").disabled)render()},err);
-   col.onSnapshot(s=>{items=s.docs.map(d=>({...d.data()}));ready();render()},err);
-   if(id){const mine=db.collection("data/users/"+id);mine.get().then(s=>{if(!s.docs.length)return;const b=$("imp");b.hidden=false;b.onclick=async()=>{b.disabled=true;try{for(const d of s.docs){await col.doc(d.id).set({...d.data()});await mine.doc(d.id).delete()}b.hidden=true}catch(e){b.disabled=false;$("msg").textContent="Not everything was copied. Try again."}}}).catch(()=>{})}
-   return}
- }catch(e){}
- $("mode").textContent="Offline copy: changes stay in this browser only.";items=local("cast");custom=local("cats");votes=local("votes");
- let seed=null;try{seed=await(await fetch("data.json")).json()}catch(e){}
- if(seed){if(!items.length){items=seed.actors||[];custom=seed.categories||[]}else{const m=new Map((seed.actors||[]).map(a=>[a.id,a.img]));items.forEach(i=>{if(/^photos\//.test(i.img||"")&&m.get(i.id))i.img=m.get(i.id)})}}
- ready();render();
+ const SUPABASE_URL="https://wnyinmnzyhinqgrffiep.supabase.co";
+ const SUPABASE_KEY="sb_publishable_FMTIsMXjJWHOc8FvbGL1tw_2nNmKp88";
+ const login=$("team-login"), form=$("team-login-form"), status=$("team-login-status");
+ const showLogin=()=>{login.hidden=false;document.body.classList.add("needs-login")};
+ const hideLogin=()=>{login.hidden=true;document.body.classList.remove("needs-login")};
+ const say=t=>{status.textContent=t};
+ let client;
+ try{
+  if(!window.supabase?.createClient)throw new Error("Supabase library did not load.");
+  client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
+   auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
+  });
+  const {data:{session}}=await client.auth.getSession();
+  if(!session)showLogin();else hideLogin();
+  form.onsubmit=async e=>{
+   e.preventDefault();const email=form.elements.email.value.trim(),password=form.elements.password.value;
+   const submit=form.querySelector("button[type=submit]");submit.disabled=true;say("Signing in…");
+   try{
+    const {error}=await client.auth.signInWithPassword({email,password});
+    if(error)throw error;
+    hideLogin();say("");await boot();
+   }catch(err){say("Could not sign in. Check the shared email and password.");}
+   finally{submit.disabled=false}
+  };
+  $("team-signout").onclick=async()=>{await client.auth.signOut();items=[];custom=[];votes=[];showLogin();say("You have been signed out.")};
+  client.auth.onAuthStateChange((_event,session)=>{if(!session)showLogin();else hideLogin()});
+
+  const collection=n=>{
+   const table=n;
+   return {
+    doc:id=>({
+     set:async value=>{const {error}=await client.from(table).upsert({id:String(id),data:value});if(error)throw error},
+     update:async patch=>{
+      const {data:row,error}=await client.from(table).select("data").eq("id",String(id)).single();
+      if(error)throw error;
+      const {error:writeError}=await client.from(table).upsert({id:String(id),data:{...row.data,...patch}});
+      if(writeError)throw writeError;
+     },
+     delete:async()=>{const {error}=await client.from(table).delete().eq("id",String(id));if(error)throw error}
+    }),
+    onSnapshot:(callback,onError)=>{
+     let alive=true;
+     const load=async()=>{
+      const {data,error}=await client.from(table).select("id,data");
+      if(error)throw error;
+      if(alive)callback({docs:(data||[]).map(row=>({id:row.id,data:()=>row.data}))});
+     };
+     load().catch(e=>onError?.(e));
+     const channel=client.channel("casting-"+table+"-"+Math.random().toString(36).slice(2))
+      .on("postgres_changes",{event:"*",schema:"public",table},()=>load().catch(e=>onError?.(e)))
+      .subscribe();
+     return ()=>{alive=false;client.removeChannel(channel)};
+    }
+   };
+  };
+  const db={collection};
+  const boot=async()=>{
+   try{
+    col=db.collection("actors");cats=db.collection("categories");vcol=db.collection("votes");
+    people=null;
+    $("mode").textContent="Shared team board: changes sync for everyone signed in.";
+    const err=()=>{$("msg").textContent="Couldn’t load the shared board. Check the Supabase setup and reload."};
+    cats.onSnapshot(s=>{custom=s.docs.map(d=>({...d.data()})).sort((a,b)=>String(a.id).localeCompare(String(b.id)));if(!$("add").disabled)render()},err);
+    vcol.onSnapshot(s=>{votes=s.docs.map(d=>({...d.data()}));if(!$("add").disabled)render()},err);
+    col.onSnapshot(s=>{items=s.docs.map(d=>({...d.data()}));ready();render()},err);
+
+    const {count,error}=await client.from("actors").select("id",{count:"exact",head:true});
+    if(error)throw error;
+    if(count===0){
+     const seed=await(await fetch("data.json")).json();
+     if(seed?.actors?.length){
+      const {error:seedError}=await client.from("actors").upsert(seed.actors.map(actor=>({id:String(actor.id),data:actor})));
+      if(seedError)throw seedError;
+     }
+     if(seed?.categories?.length){
+      const {error:catError}=await client.from("categories").upsert(seed.categories.map(cat=>({id:String(cat.id),data:cat})));
+      if(catError)throw catError;
+     }
+    }
+   }catch(e){$("msg").textContent="Supabase is connected, but the database is not ready yet. Follow the setup guide included in the ZIP.";console.error(e)}
+  };
+  if(session)await boot();
+ }catch(e){
+  showLogin();say("The shared board could not connect. Check the setup guide and reload.");
+  console.error(e);
+ }
 })();
 $("drink").onclick=()=>{if(document.querySelector(".cheers"))return;const c=el("div","Negroni time!","cheers");c.setAttribute("role","status");document.body.append(c);setTimeout(()=>c.remove(),3000)};
 document.querySelectorAll("dialog").forEach(d=>{let out=false;const outside=e=>{const r=d.getBoundingClientRect();return e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)};d.onpointerdown=e=>{out=outside(e)};d.onclick=e=>{if(out&&outside(e))d.close()}});
