@@ -257,8 +257,13 @@ const ready=()=>$("add").disabled=$("newcat").disabled=$("newsub").disabled=$("b
 
     const {count,error}=await client.from("actors").select("id",{count:"exact",head:true});
     if(error)throw error;
+    // Load the bundled starter data. Existing actor records may have been
+    // created before their photos were imported, so backfill only missing
+    // images. Never overwrite names, notes, votes, or existing photos.
+    const seedResponse=await fetch("data.json",{cache:"no-store"});
+    if(!seedResponse.ok)throw new Error("Could not load data.json ("+seedResponse.status+")");
+    const seed=await seedResponse.json();
     if(count===0){
-     const seed=await(await fetch("data.json")).json();
      if(seed?.actors?.length){
       const {error:seedError}=await client.from("actors").upsert(seed.actors.map(actor=>({id:String(actor.id),data:actor})));
       if(seedError)throw seedError;
@@ -266,6 +271,17 @@ const ready=()=>$("add").disabled=$("newcat").disabled=$("newsub").disabled=$("b
      if(seed?.categories?.length){
       const {error:catError}=await client.from("categories").upsert(seed.categories.map(cat=>({id:String(cat.id),data:cat})));
       if(catError)throw catError;
+     }
+    }else if(seed?.actors?.length){
+     const {data:existing,error:readError}=await client.from("actors").select("id,data");
+     if(readError)throw readError;
+     const seedById=new Map(seed.actors.map(actor=>[String(actor.id),actor]));
+     for(const row of (existing||[])){
+      const original=seedById.get(String(row.id));
+      if(original?.img && !row.data?.img){
+       const {error:photoError}=await client.from("actors").update({data:{...row.data,img:original.img}}).eq("id",row.id);
+       if(photoError)throw photoError;
+      }
      }
     }
    }catch(e){$("msg").textContent="Supabase is connected, but the database is not ready yet. Follow the setup guide included in the ZIP.";console.error(e)}
