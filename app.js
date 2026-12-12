@@ -201,13 +201,16 @@ const ready=()=>$("add").disabled=$("newcat").disabled=$("newsub").disabled=$("b
   const {data:{session}}=await client.auth.getSession();
   if(!session)showLogin();else hideLogin();
   form.onsubmit=async e=>{
-   e.preventDefault();const email=form.elements.email.value.trim(),password=form.elements.password.value;
-   const submit=form.querySelector("button[type=submit]");submit.disabled=true;say("Signing in…");
+   e.preventDefault();const password=form.elements.password.value;
+   const submit=form.querySelector("button[type=submit]");submit.disabled=true;say("Checking team password…");
    try{
-    const {error}=await client.auth.signInWithPassword({email,password});
+    const {data,error}=await client.functions.invoke("team-login",{body:{password}});
     if(error)throw error;
-    hideLogin();say("");await boot();
-   }catch(err){say("Could not sign in. Check the shared email and password.");}
+    if(!data?.session?.access_token||!data?.session?.refresh_token)throw new Error("Login response did not contain a session.");
+    const {error:sessionError}=await client.auth.setSession({access_token:data.session.access_token,refresh_token:data.session.refresh_token});
+    if(sessionError)throw sessionError;
+    form.reset();hideLogin();say("");await boot();
+   }catch(err){console.error(err);say("Incorrect password or login service not configured. Please try again.");}
    finally{submit.disabled=false}
   };
   $("team-signout").onclick=async()=>{await client.auth.signOut();items=[];custom=[];votes=[];showLogin();say("You have been signed out.")};

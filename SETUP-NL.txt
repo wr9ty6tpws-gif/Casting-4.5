@@ -1,25 +1,42 @@
-CASTING BOARD — TEAMVERSIE
+CASTINGBORD — TEAMVERSIE MET ÉÉN WACHTWOORD
 
 WAT DEZE VERSIE DOET
-- Inloggen met één gedeeld team-e-mailadres en wachtwoord.
-- Acteurs, categorieën, stemmen en opmerkingen worden in Supabase opgeslagen.
-- Ingelogde teamleden zien elkaars wijzigingen.
-- De bestaande acteurslijst wordt automatisch één keer geïmporteerd wanneer de tabel nog leeg is.
+- Teamleden zien alleen één wachtwoordveld; geen e-mailadres.
+- Het teamwachtwoord wordt gecontroleerd door een Supabase Edge Function.
+- Na controle meldt de functie de browser veilig aan op het bestaande gedeelde Supabase-account.
+- Acteurs, categorieën, stemmen en opmerkingen blijven in Supabase opgeslagen en synchroniseren voor ingelogde teamleden.
+- De bestaande acteurslijst wordt automatisch één keer geïmporteerd wanneer de tabel actors nog leeg is.
+
+BELANGRIJK OVER VEILIGHEID
+- Het teamwachtwoord 1946 is erg eenvoudig en kan makkelijk worden geraden. Vervang dit bij voorkeur door een lange, unieke wachtzin.
+- Zet nooit het Supabase-accountwachtwoord, een service_role-key of andere geheime sleutel in app.js of andere bestanden die naar GitHub Pages gaan.
+- De drie accountgegevens hieronder worden uitsluitend als Edge Function secrets in Supabase opgeslagen.
 
 EENMALIGE INSTELLING IN SUPABASE
 1. Open je Supabase-project.
-2. Ga naar SQL Editor → New query.
-3. Open supabase-setup.sql, kopieer de volledige inhoud en plak die in de SQL Editor. Klik Run.
-4. Ga naar Authentication → Users en maak één gebruiker aan voor het team.
-   Gebruik een gedeeld team-e-mailadres en een sterk wachtwoord.
-5. Zorg dat Email sign-in is ingeschakeld. Bevestig de gebruiker in het dashboard als Supabase daarom vraagt.
-6. Iedereen gebruikt vervolgens hetzelfde e-mailadres en wachtwoord op de website.
+2. Ga naar Edge Functions en maak een functie met de naam: team-login.
+3. Maak/deploy de Edge Function met de naam team-login. Open supabase/functions/team-login/index.ts en kopieer de volledige inhoud in de functie-editor.
+   Zet bij de functie-instelling Verify JWT uit (de functie controleert zelf het teamwachtwoord). De instelling staat ook in supabase/config.toml voor CLI-deploys.
+4. Open de secrets/variables van Edge Functions (Project Settings → Edge Functions → Secrets, of de Secrets-sectie bij Edge Functions; de benaming kan iets verschillen).
+5. Voeg deze secrets toe:
+   TEAM_PASSWORD = het wachtwoord dat je team invoert (op dit moment: 1946; liever eerst vervangen door een sterkere wachtzin).
+   TEAM_EMAIL = het e-mailadres van het bestaande gedeelde Supabase Auth-account.
+   TEAM_AUTH_PASSWORD = het NIEUWE Supabase Auth-wachtwoord dat je zojuist hebt ingesteld.
+6. SUPABASE_URL en SUPABASE_ANON_KEY zijn normaal al als standaard omgevingsvariabelen beschikbaar voor Edge Functions. Als jouw project ze niet automatisch beschikbaar stelt, voeg ze toe als secrets met de project-URL en publishable key. Gebruik nooit de service_role-key.
+7. Controleer dat de functie is gedeployed en dat Email sign-in voor het bestaande Auth-account actief is.
+
+DATABASE
+- Als supabase-setup.sql al eerder succesvol is uitgevoerd, hoef je dit niet opnieuw te doen.
+- De tabellen blijven met Row Level Security afgeschermd voor ingelogde gebruikers.
 
 WEBSITE PUBLICEREN
-Upload de inhoud van deze map naar je bestaande hosting. Laat index.html, app.js, style.css, data.json en de map photos bij elkaar staan.
+1. Upload de inhoud van deze map naar de hoofdmap van je GitHub Pages-repository.
+2. Laat index.html, app.js, style.css, data.json en de map photos bij elkaar staan.
+3. De map supabase met de Edge Function-broncode mag ook in GitHub staan; deze broncode bevat geen wachtwoorden of geheime sleutels.
+4. Open de website en test het teamwachtwoord.
 
-BELANGRIJK
-- Zet nooit een service_role- of secret-key in de website.
-- De publishable key is bedoeld voor gebruik in de browser. De tabellen zijn afgeschermd met Row Level Security: alleen ingelogde gebruikers kunnen gegevens lezen of wijzigen.
-- Iedereen met het gedeelde team-e-mailadres en wachtwoord kan het bord aanpassen. Deel die gegevens alleen met vertrouwde collega's.
-- Maak eerst een back-up van je huidige website voordat je de bestanden vervangt.
+LET OP
+- Alle teamleden gebruiken hetzelfde teamwachtwoord.
+- Iedereen die het teamwachtwoord kent, krijgt dezelfde rechten op het bord, inclusief aanpassen en verwijderen.
+- Wijzig het teamwachtwoord door de TEAM_PASSWORD-secret in Supabase te veranderen.
+- Wijzig bij een wijziging van het Supabase Auth-wachtwoord ook de TEAM_AUTH_PASSWORD-secret.
