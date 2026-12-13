@@ -1,4 +1,3 @@
-
 :root{--bg:#8ace00;--card:#8ace00;--ink:#000;--mute:#1f2b00;--line:#4f7500;--c:#000;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d0f08;--card:#0d0f08;--ink:#8ace00;--mute:#b9d97a;--line:#3d5a00;--c:#8ace00;color-scheme:dark}}
 :root[data-theme=dark]{--bg:#0d0f08;--card:#0d0f08;--ink:#8ace00;--mute:#b9d97a;--line:#3d5a00;--c:#8ace00;color-scheme:dark}
@@ -17,8 +16,8 @@ nav button{touch-action:pan-y;user-select:none}
 nav button.over{outline:1px dashed var(--c)}
 #board{display:grid;gap:28px 20px;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));padding:20px 0}
 article{display:flex;flex-direction:column;background:var(--card);position:relative}
-.pic{aspect-ratio:1;display:grid;grid-template:100%/100%;place-items:center;place-items:center;border:1px solid var(--line);color:var(--mute);font-size:40px;overflow:hidden;cursor:grab;touch-action:pan-y;user-select:none}
-.pic img{width:100%;height:100%;object-fit:cover;object-position:center top;min-height:0;pointer-events:none}
+.pic{aspect-ratio:4/5;display:grid;grid-template:100%/100%;place-items:center;place-items:center;border:1px solid var(--line);color:var(--mute);font-size:40px;overflow:hidden;cursor:grab;touch-action:pan-y;user-select:none}
+.pic img{width:100%;height:100%;object-fit:cover;object-position:50% 25%;min-height:0;pointer-events:none}
 .in{padding:8px 0;display:grid;gap:6px;text-align:center}
 article b{font-weight:400;overflow-wrap:anywhere}
 article select,article button{border-color:transparent;color:var(--mute)}
@@ -39,7 +38,7 @@ header input{flex:0 1 420px;background:var(--bg)}
 .more[open]{display:grid;gap:6px}
 .in .notes>summary{font-size:13px;font-weight:700;color:var(--ink);text-decoration:none;border:1px solid var(--ink);border-radius:3px;padding:7px;margin-top:4px}
 .notes p{font-size:14px}
-body{max-width:1200px;margin:0 auto;padding:24px clamp(16px,4vw,48px)}
+body{max-width:none;margin:0;padding:20px clamp(10px,1.6vw,28px)}
 header{padding-bottom:18px;margin-bottom:18px}
 nav{gap:26px;margin-top:26px}
 #subs{margin-top:10px;border:0;gap:18px}
@@ -88,7 +87,7 @@ h1{display:flex;align-items:center;gap:8px}
 .cheers{position:fixed;left:0;right:0;top:0;z-index:90;pointer-events:none;text-align:center;font:clamp(3.5rem,15vw,11rem)/1 "Rubik Bubbles","Comic Sans MS",cursive;color:#ff2d95;-webkit-text-stroke:2px #fff;text-shadow:5px 5px 0 #29d9ff,10px 10px 0 #7b2cff;animation:fall 3s linear forwards}
 @keyframes fall{from{transform:translateY(-110%) rotate(-6deg)}50%{transform:translateY(40vh) rotate(6deg)}to{transform:translateY(105vh) rotate(-6deg)}}
 @media(prefers-reduced-motion:reduce){.cheers{animation:none;top:35vh}}
-:root:not([data-look=v1]){& body,& button,& input,& select,& textarea{font-family:"Arial Narrow","Roboto Condensed","Liberation Sans Narrow",Arial,sans-serif}
+:root:not([data-look=v1]):not([data-look=v3]){& body,& button,& input,& select,& textarea{font-family:"Arial Narrow","Roboto Condensed","Liberation Sans Narrow",Arial,sans-serif}
 & body{font-size:15px;text-transform:lowercase}
 & button,& select,& summary{text-transform:lowercase}
 & input,& textarea,& .notes p,& .side dd{text-transform:none}
@@ -98,7 +97,54 @@ h1{display:flex;align-items:center;gap:8px}
 :root[data-look=v1]{--bg:#ffe3ee;--card:#ffe3ee;--ink:#3f1428;--mute:#8c3f60;--line:#f0b3ca;--c:#b5175a}
 @media(prefers-color-scheme:dark){:root[data-look=v1]:not([data-theme=light]){--bg:#2b0f1c;--card:#2b0f1c;--ink:#ffe3ee;--mute:#d795b0;--line:#5c2a41;--c:#ff7fb0}}
 :root[data-look=v1][data-theme=dark]{--bg:#2b0f1c;--card:#2b0f1c;--ink:#ffe3ee;--mute:#d795b0;--line:#5c2a41;--c:#ff7fb0}
-
+@media(hover:hover){.in .notes{opacity:0;transition:opacity .2s}article:hover .notes,.notes[open],.notes:focus-within{opacity:1}}
+article.dragging{transition:none;will-change:transform;box-shadow:0 18px 40px #0005;cursor:grabbing}
+article.target .pic{outline:3px dashed var(--c);outline-offset:3px}
+article{backface-visibility:hidden}
+.group{position:relative}
+.pop{position:absolute;left:0;top:100%;z-index:7;min-width:220px;max-height:60vh;overflow:auto;background:var(--bg);border:1px solid var(--c);border-radius:12px;padding:6px;display:grid;gap:2px;box-shadow:0 10px 30px #0004}
+.group .pop button{display:flex;justify-content:space-between;gap:18px;text-align:left;border:0;border-left:0;border-radius:8px;padding:7px 10px;font-size:13px;color:var(--ink);background:none;box-shadow:none}
+.group .pop button:hover{background:color-mix(in srgb,var(--c) 15%,transparent)}
+.group .pop button.on{background:var(--c);color:var(--bg)}
+.pop small{padding:6px 10px 2px}
+.fbox{position:relative;display:inline-block;max-width:100%;line-height:0;cursor:crosshair;border:1px solid var(--line)}
+.fbox img{max-width:100%;max-height:240px}
+#fdot{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border:3px solid #fff;outline:2px solid #000;border-radius:50%;pointer-events:none}
+[data-egg=off] #drink{display:none}
+.v3only{display:none}
+:root[data-look=v3]{--bg:#c0c0c0;--card:#d4d0c8;--ink:#000;--mute:#3a3a3a;--line:#808080;--c:#000080;color-scheme:light}
+@media(prefers-color-scheme:dark){:root[data-look=v3]:not([data-theme=light]){--bg:#c0c0c0;--card:#d4d0c8;--ink:#000;--mute:#3a3a3a;--line:#808080;--c:#000080;color-scheme:light}}
+:root[data-look=v3] body{font:14px "Times New Roman",Times,serif;background:#c0c0c0}
+:root[data-look=v3] header{background:#000080;color:#fff;border:2px outset #fff;padding:6px 10px;margin-bottom:10px}
+:root[data-look=v3] h1,:root[data-look=v3] h1 b{color:#fff;font:bold 18px Arial,Helvetica,sans-serif;filter:none;text-transform:none}
+:root[data-look=v3] button,:root[data-look=v3] select,:root[data-look=v3] summary{font:13px Arial,Helvetica,sans-serif;background:#c0c0c0;color:#000;border:2px outset #fff;border-radius:0;padding:3px 10px;text-transform:none;box-shadow:none}
+:root[data-look=v3] button:active{border-style:inset}
+:root[data-look=v3] input,:root[data-look=v3] textarea{background:#fff;color:#000;border:2px inset #808080;border-radius:0;font:13px "Courier New",monospace;text-transform:none}
+:root[data-look=v3] .bar button,:root[data-look=v3] .bar select,:root[data-look=v3] .menu>summary,:root[data-look=v3] .bar button.primary{border:2px outset #fff;border-radius:0;background:#c0c0c0;color:#000}
+:root[data-look=v3] .bar button.primary{font-weight:700}
+:root[data-look=v3] .row>button,:root[data-look=v3] .row>select{border:2px outset #fff;color:#000;padding:3px 10px}
+:root[data-look=v3] nav{border-bottom:2px solid #808080}
+:root[data-look=v3] .group{border:2px outset #fff;background:#c0c0c0;padding:2px}
+:root[data-look=v3] .group button,:root[data-look=v3] nav button{border-radius:0;font:bold 13px Arial,sans-serif;color:#000;background:#c0c0c0;border:2px outset #fff}
+:root[data-look=v3] nav button.on{background:#000080;color:#fff;border-style:inset;box-shadow:none}
+:root[data-look=v3] .pop{background:#c0c0c0;border:2px outset #fff;border-radius:0}
+:root[data-look=v3] .group .pop button{border:0;color:#000;background:none}
+:root[data-look=v3] .group .pop button.on,:root[data-look=v3] .group .pop button:hover{background:#000080;color:#fff}
+:root[data-look=v3] article{background:#d4d0c8;border:2px outset #fff;box-shadow:none;padding:3px}
+:root[data-look=v3] .pic{border:2px inset #808080;background:#fff}
+:root[data-look=v3] .in,:root[data-look=v3] article b,:root[data-look=v3] .in small,:root[data-look=v3] summary{color:#000;text-align:left}
+:root[data-look=v3] article b{font:bold 14px Arial,sans-serif}
+:root[data-look=v3] a{color:#0000ee}
+:root[data-look=v3] dialog{background:#c0c0c0;color:#000;border:3px outset #fff;border-radius:0}
+:root[data-look=v3] #picked{background:#ffffe1;border:1px solid #000;padding:4px 8px}
+:root[data-look=v3] .v3only{display:block;text-align:center;font-size:12px;margin-top:30px}
+:root[data-look=v3] #msg,:root[data-look=v3] .foot small{color:#000}
+:root[data-look=v3] .cheers{color:#ff0000;-webkit-text-stroke:2px #ffff00;text-shadow:5px 5px 0 #000080;font-family:"Comic Sans MS","Rubik Bubbles",cursive}
+.pack{position:fixed;top:-90px;z-index:60;width:44px;height:64px;cursor:pointer;border:0;padding:0;background:none;animation:packfall 9s linear forwards}
+.pack svg{display:block;width:100%;height:100%;filter:drop-shadow(2px 4px 3px #0006)}
+@keyframes packfall{from{transform:translateY(0) rotate(-20deg)}50%{transform:translateY(55vh) rotate(25deg)}to{transform:translateY(125vh) rotate(-30deg)}}
+.thanks{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:95;background:#fff;color:#111;border:3px solid #111;border-radius:14px;padding:16px 22px;max-width:86vw;text-align:center;font:700 18px Arial,sans-serif;box-shadow:6px 6px 0 #0006}
+@media(prefers-reduced-motion:reduce){.pack{display:none}}
 
 .team-login{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:20px;background:var(--bg)}
 .team-login[hidden]{display:none}

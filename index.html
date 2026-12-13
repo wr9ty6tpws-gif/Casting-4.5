@@ -2,7 +2,6 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Casting board</title>
-<meta name="claude:search" content="A shared casting shortlist board for a team, in a quiet, minimal grid. Add actors with photos and notes, make your own categories, and swipe or drag actor cards between them.">
 <link href="https://fonts.googleapis.com/css2?family=Rubik+Bubbles&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head><body>
@@ -11,6 +10,7 @@
 <div class="bar"><select id="role" aria-label="Filter by role"></select>
 <button id="view">Profile view</button>
 <button id="look"></button>
+<button id="pdf">Export PDF</button>
 <button id="all">Select all shown</button>
 <span class="gap"></span>
 <details class="menu"><summary id="fsum">Filter and sort</summary><div>
@@ -19,18 +19,19 @@
 <label>Age from<input id="fmin" type="number" min="0"></label><label>Age to<input id="fmax" type="number" min="0"></label>
 <label>City<input id="fcity"></label><label>Language<input id="flang"></label><label>Skill<input id="fskill"></label>
 <button id="freset">Clear filters</button></div></details>
-<details class="menu"><summary>Categories</summary><div><button id="newcat" disabled>New category</button><button id="newsub" disabled>New subcategory</button><button id="rencat" hidden>Rename this category</button><button id="delcat" hidden>Remove this empty category</button><small>Swipe a category name to reorder.</small></div></details>
+<details class="menu"><summary>Categories</summary><div><button id="roleman">Manage roles</button><button id="newcat" disabled>New category</button><button id="newsub" disabled>New subcategory</button><button id="rencat" hidden>Rename this category</button><button id="delcat" hidden>Remove this empty category</button><small>Swipe a category name to reorder.</small></div></details>
 <button id="bulk" disabled>Add many photos</button><input id="files" type="file" accept="image/*" multiple hidden>
 <button class="primary" id="add" disabled>+ Add actor</button></div>
 <nav id="tabs" aria-label="Categories"></nav>
 <p class="foot"><small id="mode"></small> <small>Drag a photo to reorder, or onto a category to move it.</small> <button id="imp" hidden>Copy my earlier actors to the team board</button></p>
 <p id="msg" role="status">Loading the board…</p>
-<div id="picked" class="row" hidden><span id="pn"></span><select id="to" aria-label="Move selected to"></select><button id="mv" class="main">Move selected</button><button id="rm">Remove selected</button><button id="clr">Clear selection</button></div>
+<div id="picked" class="row" hidden><span id="pn"></span><select id="to" aria-label="Move selected to"></select><button id="mv" class="main">Move selected</button><button id="pdfsel">PDF of selected</button><button id="rm">Remove selected</button><button id="clr">Clear selection</button></div>
 <main id="board"></main>
+<footer class="v3only"><hr><p>You are viewing the casting board of <b>Casting Board Corp.</b> · Actors on file: <b id="v3n">0</b> · Best viewed with Netscape Navigator 4.0 at 800 x 600 · &copy; 1997 All rights reserved.</p></footer>
 <div id="toast" class="row" hidden><button class="main" id="undo"></button></div>
 <dialog id="dlg"><form method="dialog" id="f">
 <label>Name<input name="name" required></label>
-<label>Role they could play<input name="role" list="roles" required></label><datalist id="roles"></datalist>
+<label>Role they could play<select name="role"></select></label><button type="button" id="editroles">Add or change roles</button>
 <label>Age<input name="age" inputmode="numeric" placeholder="32"></label>
 <label>Agency or contact<input name="contact"></label>
 <label>Profile or showreel link<input name="link" type="url" placeholder="https://"></label>
@@ -42,14 +43,16 @@
 <label>Availability<input name="avail" placeholder="Free 3–20 March, busy in April"></label>
 <label>Notes<textarea name="notes" rows="4" maxlength="2000"></textarea></label>
 <label>Photo<input name="photo" type="file" accept="image/*"></label>
+<div id="fwrap" hidden><small>Tap the face so it never gets cut off</small><div class="fbox"><img id="fimg" alt="Photo preview"><span id="fdot"></span></div></div>
 <div class="row"><button class="main">Save actor</button><button type="button" id="cancel">Cancel</button><button type="button" id="del">Remove</button></div>
 </form></dialog>
+<dialog id="rdlg"><p><b>Roles</b></p><p><small>Roles you create here can be chosen for every actor. A role in use can be renamed but not removed.</small></p><div id="rlist"></div>
+<div class="row"><input id="nrole" placeholder="New role, e.g. Lead" maxlength="40"><button type="button" class="main" id="radd">Add role</button></div><p><button type="button" id="rclose">Done</button></p></dialog>
 <dialog id="vdlg"><form method="dialog" id="vf"><p><b id="vname"></b></p><div id="vlist"></div>
 <label>Your vote<select name="vote"><option>Yes</option><option>Maybe</option><option>No</option></select></label>
 <label>Your comment<textarea name="note" rows="3" maxlength="1000"></textarea></label>
 <div class="row"><button class="main">Save my vote</button><button type="button" id="vclose">Close</button></div></form></dialog>
 <dialog id="cdlg"><form method="dialog" id="cf"><label>Category name<input name="cat" required maxlength="30"></label><div class="row"><button class="main">Create category</button><button type="button" id="ccancel">Cancel</button></div></form></dialog>
-
 <div id="team-login" class="team-login" hidden>
  <form id="team-login-form" class="team-login-card">
   <h2>Team access</h2>
@@ -61,4 +64,5 @@
 </div>
 <div class="team-tools"><button id="team-signout" type="button">Sign out</button></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="app.js"></script></body></html>
