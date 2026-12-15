@@ -5,27 +5,25 @@
 <link href="https://fonts.googleapis.com/css2?family=Rubik+Bubbles&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head><body>
-<div class="curtain l" aria-hidden="true"></div><div class="curtain r" aria-hidden="true"></div>
-<header><h1><button type="button" id="drink" aria-label="Negroni time"><svg viewBox="0 0 48 48" width="44" height="44" role="img" aria-label="Negroni"><path d="M9 12h30l-3 30H12z" fill="#fff" fill-opacity=".5" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10.5 22h27l-2 18h-23z" fill="#c8232c"/><path d="M15 21l11-3 3 11-11 3z" fill="#fff" fill-opacity=".55"/><path d="M29 6c11 1 12 12 4 17 3-7 1-12-6-13z" fill="#f28c18"/></svg></button> Casting board / <b id="crumb"></b></h1><input id="q" type="search" placeholder="Search name, city, language, skill" aria-label="Search"></header>
+<header><h1><button type="button" id="drink" aria-label="Negroni time"><svg viewBox="0 0 48 48" width="44" height="44" role="img" aria-label="Negroni"><path d="M9 12h30l-3 30H12z" fill="#fff" fill-opacity=".5" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10.5 22h27l-2 18h-23z" fill="#c8232c"/><path d="M15 21l11-3 3 11-11 3z" fill="#fff" fill-opacity=".55"/><path d="M29 6c11 1 12 12 4 17 3-7 1-12-6-13z" fill="#f28c18"/></svg></button> <span id="ttl">Casting board</span><b id="crumb" hidden></b></h1><input id="q" type="search" placeholder="Search name, city, language, skill" aria-label="Search"><button class="primary" id="add" disabled>+ Add actor</button></header>
+<nav id="tabs" aria-label="Categories"></nav>
 <div class="bar"><select id="role" aria-label="Filter by role"></select>
-<button id="view">Profile view</button>
-<button id="look"></button>
-<button id="pdf">Export PDF</button>
-<button id="all">Select all shown</button>
-<span class="gap"></span>
 <details class="menu"><summary id="fsum">Filter and sort</summary><div>
 <label>Sort by<select id="sort"><option value="">Our own order</option><option value="name">Name A–Z</option><option value="young">Youngest first</option><option value="old">Oldest first</option><option value="new">Newest added</option><option value="votes">Most yes votes</option></select></label>
 <label>Gender<select id="fg"><option value="">Any</option><option>Female</option><option>Male</option><option>Non-binary</option><option>Other</option></select></label>
 <label>Age from<input id="fmin" type="number" min="0"></label><label>Age to<input id="fmax" type="number" min="0"></label>
 <label>City<input id="fcity"></label><label>Language<input id="flang"></label><label>Skill<input id="fskill"></label>
+<label>Free from<input id="fdfrom" type="date"></label><label>Free until<input id="fdto" type="date"></label><small>Actors without dates are hidden while a date is set.</small>
 <button id="freset">Clear filters</button></div></details>
-<details class="menu"><summary>Categories</summary><div><button id="roleman">Manage roles</button><button id="newcat" disabled>New category</button><button id="newsub" disabled>New subcategory</button><button id="rencat" hidden>Rename this category</button><button id="delcat" hidden>Remove this empty category</button><small>Swipe a category name to reorder.</small></div></details>
+<button id="view">Profile view</button>
+<button id="all">Select all shown</button>
+<span class="gap"></span>
+<button id="pdf">Export PDF</button>
 <button id="bulk" disabled>Add many photos</button><input id="files" type="file" accept="image/*" multiple hidden>
-<button class="primary" id="add" disabled>+ Add actor</button></div>
-<nav id="tabs" aria-label="Categories"></nav>
-<p class="foot"><small id="mode"></small> <small>Drag a photo to reorder, or onto a category to move it.</small> <button id="imp" hidden>Copy my earlier actors to the team board</button></p>
+<details class="menu"><summary>More</summary><div><button id="newcat" disabled>New category</button><button id="newsub" disabled>New subcategory</button><button id="rencat" hidden>Rename this category</button><button id="delcat" hidden>Remove this empty category</button><small>Swipe a category name to reorder.</small><button id="sheet">Casting sheet for a role</button><button id="actbtn" hidden>Recent activity</button><button id="roleman">Manage roles</button><button id="savefile">Save board to file</button><button id="loadfile">Load board file</button><button id="share">Share</button><button id="look"></button></div></details></div>
+<p class="foot"><small id="mode"></small> <small>Drag a photo to reorder, or onto a category to move it. Drag on empty space to select several actors.</small> <button id="imp" hidden>Copy my earlier actors to the team board</button></p>
 <p id="msg" role="status">Loading the board…</p>
-<div id="picked" class="row" hidden><span id="pn"></span><select id="to" aria-label="Move selected to"></select><button id="mv" class="main">Move selected</button><button id="pdfsel">PDF of selected</button><button id="rm">Remove selected</button><button id="clr">Clear selection</button></div>
+<div id="picked" class="row" hidden><span id="pn"></span><select id="to" aria-label="Add selected to list"></select><button id="mv" class="main">Add to list</button><button id="leave">Remove from this list</button><button id="pdfsel">PDF of selected</button><button id="rm">Remove selected</button><button id="clr">Clear selection</button></div>
 <main id="board"></main>
 <footer class="v3only"><hr><p>You are viewing the casting board of <b>Casting Board Corp.</b> · Actors on file: <b id="v3n">0</b> · Best viewed with Netscape Navigator 4.0 at 800 x 600 · &copy; 1997 All rights reserved.</p></footer>
 <div id="toast" class="row" hidden><button class="main" id="undo"></button></div>
@@ -38,16 +36,33 @@
 <label>Gender<select name="gender"><option value="">Not specified</option><option>Female</option><option>Male</option><option>Non-binary</option><option>Other</option></select></label>
 <label>City<input name="city" placeholder="Amsterdam"></label>
 <label>Height<input name="height" placeholder="172 cm"></label>
-<label>Languages<input name="languages" placeholder="Dutch, English"></label>
+<label>Other languages (besides Dutch)<input name="languages" placeholder="English, French"></label>
 <label>Skills<input name="skills" placeholder="Dance, horse riding, driving licence"></label>
+<div class="two"><label>Available from<input name="availFrom" type="date"></label><label>Available until<input name="availTo" type="date"></label></div>
 <label>Availability<input name="avail" placeholder="Free 3–20 March, busy in April"></label>
+<fieldset id="lsed"><legend>Lists</legend><div id="lsboxes"></div></fieldset>
 <label>Notes<textarea name="notes" rows="4" maxlength="2000"></textarea></label>
+<fieldset id="mated"><legend>More material (showreel, self-tape, audio)</legend><div id="mrows"></div><button type="button" id="maddrow">+ Add link</button></fieldset>
+<fieldset id="xph"><legend>Extra photos (up to 4)</legend><div id="xthumbs" class="strip"></div><label>Add photos<input type="file" id="xfiles" accept="image/*" multiple></label></fieldset>
 <label>Photo<input name="photo" type="file" accept="image/*"></label>
 <div id="fwrap" hidden><small>Tap the face so it never gets cut off</small><div class="fbox"><img id="fimg" alt="Photo preview"><span id="fdot"></span></div></div>
 <div class="row"><button class="main">Save actor</button><button type="button" id="cancel">Cancel</button><button type="button" id="del">Remove</button></div>
 </form></dialog>
 <dialog id="rdlg"><p><b>Roles</b></p><p><small>Roles you create here can be chosen for every actor. A role in use can be renamed but not removed.</small></p><div id="rlist"></div>
 <div class="row"><input id="nrole" placeholder="New role, e.g. Lead" maxlength="40"><button type="button" class="main" id="radd">Add role</button></div><p><button type="button" id="rclose">Done</button></p></dialog>
+<dialog id="csdlg"><form method="dialog" onsubmit="return false"><p><b>Casting sheet</b></p>
+<label>Role<select id="csrole"></select></label>
+<p><small>One PDF with every actor for this role, grouped by list (Cast, Audition, Shortlist, Longlist), with votes and comments.</small></p>
+<div class="row"><button type="button" class="main" id="csok">Make PDF</button><button type="button" id="cscancel">Cancel</button></div></form></dialog>
+<dialog id="gdlg"><img id="gimg" alt="Actor photo" style="max-width:100%;max-height:70vh;display:block;margin:0 auto 10px"><div class="row" style="justify-content:center"><button type="button" id="gprev">‹ Previous</button><button type="button" id="gnext">Next ›</button><button type="button" id="gclose" class="main">Close</button></div></dialog>
+<dialog id="actdlg"><p><b>Recent activity</b></p><div id="actlist"></div><p><button type="button" id="actclose">Close</button></p></dialog>
+<dialog id="xdlg"><form method="dialog" id="xf" onsubmit="return false">
+<p><b id="xtitle"></b></p><p id="xbody"></p>
+<label id="xnamewrap"><span id="xlabel">Name for the saved file</span><input id="xname" maxlength="60"></label>
+<label id="xsavewrap" class="row"><input type="checkbox" id="xsave" checked> Save the current board to a file first</label>
+<div class="row"><button type="button" class="main" id="xok"></button><button type="button" id="xcancel">Cancel</button></div>
+</form></dialog>
+<input id="boardfile" type="file" accept=".json,application/json" hidden>
 <dialog id="vdlg"><form method="dialog" id="vf"><p><b id="vname"></b></p><div id="vlist"></div>
 <label>Your vote<select name="vote"><option>Yes</option><option>Maybe</option><option>No</option></select></label>
 <label>Your comment<textarea name="note" rows="3" maxlength="1000"></textarea></label>
@@ -56,8 +71,8 @@
 <div id="team-login" class="team-login" hidden>
  <form id="team-login-form" class="team-login-card">
   <h2>Team access</h2>
-  <p>Enter the shared team password to open the casting board.</p>
-  <label>Team password<input name="password" type="password" autocomplete="current-password" required></label>
+  <p>Enter your password to open the casting board.</p>
+  <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
   <button class="primary" type="submit">Open casting board</button>
   <p id="team-login-status" role="status"></p>
  </form>
