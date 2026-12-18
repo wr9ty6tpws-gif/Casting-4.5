@@ -3,6 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Casting board</title>
 <link href="https://fonts.googleapis.com/css2?family=Rubik+Bubbles&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head><body>
 <header><h1><button type="button" id="drink" aria-label="Negroni time"><svg viewBox="0 0 48 48" width="44" height="44" role="img" aria-label="Negroni"><path d="M9 12h30l-3 30H12z" fill="#fff" fill-opacity=".5" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10.5 22h27l-2 18h-23z" fill="#c8232c"/><path d="M15 21l11-3 3 11-11 3z" fill="#fff" fill-opacity=".55"/><path d="M29 6c11 1 12 12 4 17 3-7 1-12-6-13z" fill="#f28c18"/></svg></button> <span id="ttl">Casting board</span><b id="crumb" hidden></b></h1><input id="q" type="search" placeholder="Search name, city, language, skill" aria-label="Search"><button class="primary" id="add" disabled>+ Add actor</button></header>
@@ -20,11 +21,13 @@
 <span class="gap"></span>
 <button id="pdf">Export PDF</button>
 <button id="bulk" disabled>Add many photos</button><input id="files" type="file" accept="image/*" multiple hidden>
-<details class="menu"><summary>More</summary><div><button id="newcat" disabled>New category</button><button id="newsub" disabled>New subcategory</button><button id="rencat" hidden>Rename this category</button><button id="delcat" hidden>Remove this empty category</button><small>Swipe a category name to reorder.</small><button id="sheet">Casting sheet for a role</button><button id="actbtn" hidden>Recent activity</button><button id="roleman">Manage roles</button><button id="savefile">Save board to file</button><button id="loadfile">Load board file</button><button id="share">Share</button><button id="look"></button></div></details></div>
+<details class="menu"><summary>More</summary><div><button id="newcat" disabled>New category</button><button id="newsub" disabled>New subcategory</button><button id="rencat" hidden>Rename this category</button><button id="delcat" hidden>Remove this empty category</button><small>Swipe a category name to reorder.</small><button id="sheet">Casting sheet for a role</button><button id="actbtn" hidden>Recent activity</button><button id="roleman">Manage roles</button><button id="import">Import from Google Form or sheet</button><button id="savefile">Save board to file</button><button id="loadfile">Load board file</button><button id="share">Share</button><button id="look"></button></div></details></div>
 <p class="foot"><small id="mode"></small> <small>Drag a photo to reorder, or onto a category to move it. Drag on empty space to select several actors.</small> <button id="imp" hidden>Copy my earlier actors to the team board</button></p>
 <p id="msg" role="status">Loading the board…</p>
 <div id="picked" class="row" hidden><span id="pn"></span><select id="to" aria-label="Add selected to list"></select><button id="mv" class="main">Add to list</button><button id="leave">Remove from this list</button><button id="pdfsel">PDF of selected</button><button id="rm">Remove selected</button><button id="clr">Clear selection</button></div>
-<main id="board"></main>
+<div id="ticker" hidden><div class="tk"></div></div>
+<div id="mast" hidden><div class="mkick">Casting</div><h2 id="mtitle"></h2><div class="mline" id="mline"></div></div>
+<div id="stage"><main id="board"></main><aside id="latest" hidden></aside></div>
 <footer class="v3only"><hr><p>You are viewing the casting board of <b>Casting Board Corp.</b> · Actors on file: <b id="v3n">0</b> · Best viewed with Netscape Navigator 4.0 at 800 x 600 · &copy; 1997 All rights reserved.</p></footer>
 <div id="toast" class="row" hidden><button class="main" id="undo"></button></div>
 <dialog id="dlg"><form method="dialog" id="f">
@@ -36,6 +39,7 @@
 <label>Gender<select name="gender"><option value="">Not specified</option><option>Female</option><option>Male</option><option>Non-binary</option><option>Other</option></select></label>
 <label>City<input name="city" placeholder="Amsterdam"></label>
 <label>Height<input name="height" placeholder="172 cm"></label>
+<fieldset id="sizeed"><legend>Sizes</legend><div class="three"><label>Clothing<input name="sizeClothing" placeholder="M or 38"></label><label>Shoe<input name="sizeShoe" placeholder="42"></label><span></span><label>Chest (cm)<input name="chest" inputmode="numeric"></label><label>Waist (cm)<input name="waist" inputmode="numeric"></label><label>Hips (cm)<input name="hips" inputmode="numeric"></label></div></fieldset>
 <label>Other languages (besides Dutch)<input name="languages" placeholder="English, French"></label>
 <label>Skills<input name="skills" placeholder="Dance, horse riding, driving licence"></label>
 <div class="two"><label>Available from<input name="availFrom" type="date"></label><label>Available until<input name="availTo" type="date"></label></div>
@@ -56,6 +60,15 @@
 <div class="row"><button type="button" class="main" id="csok">Make PDF</button><button type="button" id="cscancel">Cancel</button></div></form></dialog>
 <dialog id="gdlg"><img id="gimg" alt="Actor photo" style="max-width:100%;max-height:70vh;display:block;margin:0 auto 10px"><div class="row" style="justify-content:center"><button type="button" id="gprev">‹ Previous</button><button type="button" id="gnext">Next ›</button><button type="button" id="gclose" class="main">Close</button></div></dialog>
 <dialog id="actdlg"><p><b>Recent activity</b></p><div id="actlist"></div><p><button type="button" id="actclose">Close</button></p></dialog>
+<dialog id="imdlg"><div id="im1"><p><b>Import actors from a Google Form or sheet</b></p>
+<p><small>In Google Sheets: File, Download, Comma-separated values (.csv). Or select the cells, copy them and paste them below. Photos uploaded through the form can’t be imported; add them afterwards.</small></p>
+<label>CSV file<input type="file" id="imfile" accept=".csv,.tsv,.txt,text/csv"></label>
+<label>…or paste the cells here<textarea id="impaste" rows="5"></textarea></label>
+<div class="row"><button type="button" class="main" id="imnext">Next</button><button type="button" id="imcancel">Cancel</button></div></div>
+<div id="im2" hidden><p><b>Check the columns</b></p><p><small id="imsum"></small></p><div id="immap"></div>
+<label>Add to list<select id="imlist"></select></label><label>Role, for people without a role column<select id="imrole"></select></label>
+<label class="row"><input type="checkbox" id="imdup" checked> Skip people who are already on the board (same name)</label>
+<div class="row"><button type="button" class="main" id="imgo">Import</button><button type="button" id="imback">Back</button><button type="button" id="imcancel2">Cancel</button></div></div></dialog>
 <dialog id="xdlg"><form method="dialog" id="xf" onsubmit="return false">
 <p><b id="xtitle"></b></p><p id="xbody"></p>
 <label id="xnamewrap"><span id="xlabel">Name for the saved file</span><input id="xname" maxlength="60"></label>

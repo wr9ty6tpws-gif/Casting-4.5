@@ -3,9 +3,12 @@ const BASE=["Longlist","Shortlist","Audition","Cast"],$=i=>document.getElementBy
 let items=[],custom=[],col=null,cats=null,edit=null,sure=false,tab="Longlist",timer;
 try{tab=localStorage.getItem("tab")||tab}catch(e){}
 const el=(t,txt,c)=>{const e=document.createElement(t);if(txt)e.textContent=txt;if(c)e.className=c;return e};
-let side=false;try{side=localStorage.getItem("view")==="side"}catch(e){}
+let viewMode="grid";try{viewMode=localStorage.getItem("view")||"grid"}catch(e){}
+if(!["grid","side"].includes(viewMode))viewMode="grid";
+let side=viewMode==="side";
 const imgCache=new Map(),lingering=new Map();
 let acol=null,activity=[],quiet=false,extra=[],gal=[],gi=0;
+const sizeText=i=>{const m=[i.chest,i.waist,i.hips].map(v=>v||"–");return[i.sizeClothing?"clothing "+i.sizeClothing:"",i.sizeShoe?"shoe "+i.sizeShoe:"",(i.chest||i.waist||i.hips)?"chest / waist / hips "+m.join(" / ")+" cm":""].filter(Boolean).join(" · ")};
 const fmtD=v=>new Date(v+"T00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
 const availText=i=>{const r=i.availFrom&&i.availTo?fmtD(i.availFrom)+" – "+fmtD(i.availTo):i.availFrom?"from "+fmtD(i.availFrom):i.availTo?"until "+fmtD(i.availTo):"";return[r,i.avail].filter(Boolean).join(" · ")};
 const linksText=i=>(i.links||[]).map(l=>(l.label||"Link")+": "+l.url).join("\n");
@@ -126,7 +129,7 @@ async function exportPdf(list,title,sections){
  const entries=sections?sections.flatMap(sc=>[{head:sc.name,n:sc.list.length},...sc.list]):list;
  for(const i of entries){
   if(i.head){if(y+16>H-M){doc.addPage();y=M}doc.setFont("helvetica","bold");doc.setFontSize(13);doc.setTextColor(0);doc.text(i.head+" ("+i.n+")",M,y+6);doc.setDrawColor(0);doc.line(M,y+8,W-M,y+8);y+=13;continue}
-  const rows=[["Role",i.role],["Age",i.age],["Gender",i.gender],["City",i.city],["Height",i.height],["Languages",i.languages],["Skills",i.skills],["Availability",availText(i)],["Contact",i.contact],["Link",i.link],["Votes",tally(i.id)],["Comments",votes.filter(v=>v.actor===i.id&&v.note).map(v=>v.vote+": "+v.note).join("\n")],["Material",linksText(i)],["Contact log",logText(i)],["Notes",i.notes]].filter(x=>x[1]);
+  const rows=[["Role",i.role],["Age",i.age],["Gender",i.gender],["City",i.city],["Height",i.height],["Sizes",sizeText(i)],["Languages",i.languages],["Skills",i.skills],["Availability",availText(i)],["Contact",i.contact],["Link",i.link],["Votes",tally(i.id)],["Comments",votes.filter(v=>v.actor===i.id&&v.note).map(v=>v.vote+": "+v.note).join("\n")],["Material",linksText(i)],["Contact log",logText(i)],["Notes",i.notes]].filter(x=>x[1]);
   doc.setFontSize(9);
   const lines=rows.map(([k,v])=>doc.splitTextToSize(String(v),TW-24));
   const h=Math.max(48,12+lines.reduce((n,l)=>n+l.length*4.4+1.2,0)+4);
@@ -233,6 +236,54 @@ function refreshPicked(){
  $("all").textContent=lastList.length&&lastList.every(x=>picked.has(x.id))?"Deselect all":"Select all shown";
  document.querySelectorAll("#board article").forEach(a=>{const c=a.querySelector(".tick input");if(c)c.checked=picked.has(a.dataset.id)});
 }
+const IMPORT_FIELDS=[["","Ignore this column"],["name","Name"],["first","First name"],["last","Last name"],["role","Role"],["age","Age"],["dob","Date of birth"],["gender","Gender"],["city","City"],["height","Height"],["languages","Languages"],["skills","Skills"],["sizeClothing","Clothing size"],["sizeShoe","Shoe size"],["chest","Chest (cm)"],["waist","Waist (cm)"],["hips","Hips (cm)"],["contact","Contact (email, phone, agency)"],["avail","Availability (text)"],["from","Available from"],["until","Available until"],["link","Profile link"],["material","Link to showreel or self-tape"],["notes","Notes (with the question as heading)"]];
+const IMPORT_GUESS=[[/^(timestamp|tijdstempel)/i,""],[/foto|photo|headshot|pasfoto|upload|afbeelding/i,""],[/voornaam|first ?name/i,"first"],[/achternaam|last ?name|surname|family/i,"last"],[/^(volledige |full )?(naam|name)/i,"name"],[/geboorte|birth|dob/i,"dob"],[/leeftijd|^age/i,"age"],[/geslacht|gender|sekse/i,"gender"],[/woonplaats|^stad|city|plaats|town/i,"city"],[/lengte|height/i,"height"],[/talen|language/i,"languages"],[/vaardigh|skills|talent|special/i,"skills"],[/schoenmaat|shoe/i,"sizeShoe"],[/kledingmaat|clothing|confectie|^maat/i,"sizeClothing"],[/borst|chest|bust/i,"chest"],[/taille|waist|broek/i,"waist"],[/heup|hips/i,"hips"],[/beschikbaar.*(vanaf|from|start)|available from|^vanaf/i,"from"],[/beschikbaar.*(tot|until|end)|available until|tot en met|^tot/i,"until"],[/beschikbaar|available|agenda|planning/i,"avail"],[/showreel|self.?tape|video|vimeo|youtube|demo/i,"material"],[/mail|telefoon|phone|mobiel|agent|bureau|agency|contact/i,"contact"],[/link|website|imdb|profiel|url|portfolio/i,"link"],[/rol$|^rol|role|part/i,"role"],[/opmerking|notes|toelichting|motivatie|extra|comment|ervaring|experience|opleiding|training|background|achtergrond/i,"notes"]];
+function parseCSV(text){
+ text=text.replace(/^\uFEFF/,"");
+ const first=text.split(/\r?\n/)[0]||"",cnt=c=>first.split(c).length-1,delim=cnt("\t")>0?"\t":cnt(";")>cnt(",")?";":",";
+ const rows=[];let row=[],cell="",q=false;
+ for(let i=0;i<text.length;i++){const ch=text[i];
+  if(q){if(ch==='"'){if(text[i+1]==='"'){cell+='"';i++}else q=false}else cell+=ch}
+  else if(ch==='"')q=true;
+  else if(ch===delim){row.push(cell);cell=""}
+  else if(ch==="\n"||ch==="\r"){if(ch==="\r"&&text[i+1]==="\n")i++;row.push(cell);rows.push(row);row=[];cell=""}
+  else cell+=ch}
+ if(cell!==""||row.length){row.push(cell);rows.push(row)}
+ return rows.filter(r=>r.some(c=>String(c).trim()));
+}
+const normGender=v=>{const t=String(v).trim().toLowerCase();if(!t)return"";if(/^(v|f|w|vrouw|female|woman|meisje)/.test(t))return"Female";if(/^(m|man|male|jongen)/.test(t))return"Male";if(/non|binair|^x/.test(t))return"Non-binary";return"Other"};
+const normHeight=v=>{const m=String(v).trim().replace(",",".").match(/(\d+(?:\.\d+)?)/);if(!m)return"";let n=parseFloat(m[1]);if(n<3)n=n*100;return Math.round(n)+" cm"};
+const toISO=v=>{const t=String(v).trim();let m=t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return m[1]+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0");m=t.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/);return m?m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0"):""};
+const ageFrom=iso=>{const d=new Date(iso+"T00:00");if(isNaN(d))return"";const n=new Date();let a=n.getFullYear()-d.getFullYear();if(n<new Date(n.getFullYear(),d.getMonth(),d.getDate()))a--;return a>0&&a<110?String(a):""};
+const httpsify=v=>{const t=String(v).trim();if(/^https:\/\//i.test(t))return t;if(/^http:\/\//i.test(t))return"https://"+t.slice(7);return/^(www\.|[a-z0-9-]+\.[a-z]{2,}\/)/i.test(t)?"https://"+t:""};
+let importTable=[];
+function buildActor(row,head,map,opts){
+ const g=k=>map.map((f,i)=>f===k?String(row[i]||"").trim():"").filter(Boolean);
+ const name=(g("name")[0]||[g("first").join(" "),g("last").join(" ")].filter(Boolean).join(" ")).trim();
+ if(!name)return null;
+ const dob=toISO(g("dob")[0]||""),ageTxt=(g("age")[0]||"").match(/\d+/);
+ const a={name,role:g("role")[0]||opts.role||"",status:opts.list,lists:[opts.list],
+  age:ageTxt?ageTxt[0]:(dob?ageFrom(dob):""),gender:normGender(g("gender")[0]||""),city:g("city")[0]||"",height:g("height")[0]?normHeight(g("height")[0]):"",
+  languages:g("languages").join(", "),skills:g("skills").join(", "),contact:g("contact").join(", "),avail:g("avail").join(" · "),
+  sizeClothing:g("sizeClothing")[0]||"",sizeShoe:g("sizeShoe")[0]||"",chest:g("chest")[0]||"",waist:g("waist")[0]||"",hips:g("hips")[0]||"",availFrom:toISO(g("from")[0]||""),availTo:toISO(g("until")[0]||""),link:g("link").map(httpsify).find(Boolean)||""};
+ const links=[];map.forEach((f,i)=>{if(f==="material"){const u=httpsify(row[i]||"");if(u)links.push({label:String(head[i]).slice(0,40)||"Material",url:u})}});
+ if(links.length)a.links=links;
+ const notes=[];map.forEach((f,i)=>{const v=String(row[i]||"").trim();if(f==="notes"&&v)notes.push(String(head[i]).trim()+": "+v)});
+ a.notes=notes.join("\n");
+ return a;
+}
+function showImport(step){$("im1").hidden=step!==1;$("im2").hidden=step!==2}
+function drawImportMap(){
+ const head=importTable[0],rows=importTable.slice(1);
+ $("imsum").textContent=rows.length+" row"+(rows.length===1?"":"s")+" found. Choose what each column is. The first rows are shown as examples.";
+ $("immap").replaceChildren(...head.map((h,i)=>{
+  const row=el("div","","maprow"),sel=el("select");sel.dataset.col=i;
+  IMPORT_FIELDS.forEach(([v,l])=>sel.add(new Option(l,v)));
+  const guess=(IMPORT_GUESS.find(([re])=>re.test(String(h).trim()))||[0,""])[1];sel.value=guess;
+  row.append(el("strong",String(h).slice(0,70)),el("small",rows.slice(0,2).map(r=>String(r[i]||"").slice(0,40)).filter(Boolean).join(" · ")),sel);return row}));
+ $("imlist").replaceChildren(...names().map(n=>new Option(labelOf(n),n)));$("imlist").value=names().includes(tab)?tab:"Longlist";
+ $("imrole").replaceChildren(new Option("No role",""),...roleList().map(x=>new Option(x,x)));$("imrole").value=roleList().includes($("role").value)?$("role").value:"";
+}
 function glide(before){
  if(!window.matchMedia||matchMedia("(prefers-reduced-motion:reduce)").matches)return;
  const moved=[];
@@ -275,18 +326,30 @@ function render(){
  for(const id of [...lingering.keys()])if(!picked.has(id))lingering.delete(id);
  const showPicked=refreshPicked;showPicked();
  const sig2=n.join("|");if($("to").dataset.sig!==sig2){const keep=$("to").value;$("to").replaceChildren(...n.map(s=>new Option(labelOf(s),s)));if(n.includes(keep))$("to").value=keep;$("to").dataset.sig=sig2}
- $("board").className=side?"side":"";$("view").textContent=side?"Grid view":"Profile view";
+ side=viewMode==="side";
+ $("board").className=viewMode==="side"?"side":"";$("view").textContent=viewMode==="grid"?"Profile view":"Grid view";
+ const magLook=document.documentElement.dataset.look==="mag";
+ $("mast").hidden=$("latest").hidden=$("ticker").hidden=!magLook;
+ if(magLook){
+  const nIn=lastList.length;
+  $("mtitle").textContent=tab;$("mline").textContent=nIn+" actor"+(nIn===1?"":"s")+" in this list. Updated "+new Date().toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"});
+  const tk=["Casting board",items.length+" actors",...mains().map(m=>m+" "+count(m))].join("   ✦   ")+"   ✦   ";$("ticker").firstChild.textContent=tk.repeat(4);
+  const idTime=i=>parseInt(String(i.id).slice(1),10)||0,fresh=[...items].sort((x,y)=>idTime(y)-idTime(x)).slice(0,6);
+  $("latest").replaceChildren(el("h3","Latest added"),...fresh.map(i=>{const row=el("button","","lrowbtn");row.type="button";
+   if(i.img&&i.img.startsWith("data:image/")){const t=el("img");t.src=i.img;t.alt="";row.append(t)}else row.append(el("span",i.name.slice(0,1).toUpperCase(),"lph"));
+   const tx=el("span","","ltx");tx.append(el("b",i.name),el("small",idTime(i)?new Date(idTime(i)).toLocaleDateString("en-GB"):""));row.append(tx);row.onclick=()=>open(i);return row}));
+ }
  const before=new Map([...document.querySelectorAll("#board article")].map(n=>[n.dataset.id,n.getBoundingClientRect()]));
  $("board").replaceChildren(...list.map(i=>{
   const a=el("article");a.dataset.id=i.id;if(!inside(i,tab))a.classList.add("ghost");const pic=el("div","","pic"),box=el("div","","in");
   if(i.img&&i.img.startsWith("data:image/")){let c=imgCache.get(i.id);if(!c||c.src!==i.img){const e2=el("img");e2.src=i.img;e2.alt=i.name;e2.decoding="async";c={src:i.img,el:e2};imgCache.set(i.id,c)}c.el.style.objectPosition=(i.fx??50)+"% "+(i.fy??25)+"%";pic.append(c.el)}else pic.textContent=i.name.slice(0,1).toUpperCase();
   const more=el("details","","more");more.dataset.id="m"+i.id;more.open=open_.has("m"+i.id);more.append(el("summary","Info"));
-  box.append(el("b",i.name));if(!inside(i,tab))box.append(el("small","Now also in "+where(i),"ghostbadge"));if(i.age)box.append(el("small","Age "+i.age));box.append(more);
+  if(magLook){const k=el("div","","kicker");[i.role,...members(i).map(labelOf)].filter(Boolean).slice(0,3).forEach(t=>k.append(el("span",t,"chip")));box.append(k)}box.append(el("b",i.name));if(magLook){const by=[i.age?i.age+" yrs":"",i.city].filter(Boolean).join(" · ");if(by)box.append(el("small",by,"byline"));if(i.notes)box.append(el("p",i.notes.replace(/\s+/g," ").slice(0,110)+(i.notes.length>110?"…":""),"deck"))}if(!inside(i,tab))box.append(el("small","Now also in "+where(i),"ghostbadge"));if(i.age)box.append(el("small","Age "+i.age));box.append(more);
   if(i.notes){const d=el("details");d.dataset.id=i.id;d.open=open_.has(i.id);d.className="notes";d.append(el("summary","Read notes"),el("p",i.notes));box.append(d)}
   const sel=el("select");sel.setAttribute("aria-label","Add "+i.name+" to a list");sel.add(new Option("Add to list…",""));n.forEach(s=>{if(!members(i).includes(s))sel.add(new Option(labelOf(s),s))});sel.value="";sel.onchange=()=>{if(sel.value)move(i,sel.value)};
   const b=el("button","Edit");b.onclick=()=>open(i);
   const dl2=el("dl");
-  for(const [label,value] of [["Lists",members(i).map(labelOf).join(", ")],["Role",i.role],["Age",i.age],["Gender",i.gender],["City",i.city],["Height",i.height],["Languages",i.languages],["Skills",i.skills],["Availability",availText(i)],["Contact",i.contact],["Votes",tally(i.id)]])if(value)dl2.append(el("dt",label),el("dd",value));
+  for(const [label,value] of [["Lists",members(i).map(labelOf).join(", ")],["Role",i.role],["Age",i.age],["Gender",i.gender],["City",i.city],["Height",i.height],["Sizes",sizeText(i)],["Languages",i.languages],["Skills",i.skills],["Availability",availText(i)],["Contact",i.contact],["Votes",tally(i.id)]])if(value)dl2.append(el("dt",label),el("dd",value));
   if(i.link&&i.link.startsWith("https://")){const l=el("a",i.link.replace(/^https:\/\/(www\.)?/,"").slice(0,40));l.href=i.link;l.target="_blank";l.rel="noopener";const dd=el("dd");dd.append(l);dl2.append(el("dt","Link"),dd)}
   if((i.links||[]).some(l=>String(l.url).startsWith("https://"))){const dd=el("dd");i.links.filter(l=>String(l.url).startsWith("https://")).forEach(l=>{const a2=el("a",l.label||"Link");a2.href=l.url;a2.target="_blank";a2.rel="noopener";dd.append(a2,el("br"))});dl2.append(el("dt","Material"),dd)}
   const lt=logText(i);if(lt){const dd=el("dd",lt);dd.style.whiteSpace="pre-line";dl2.append(el("dt","Contact log"),dd)}
@@ -299,7 +362,7 @@ function render(){
   const tick=el("label"),c=el("input");c.type="checkbox";c.checked=picked.has(i.id);c.onchange=()=>{c.checked?picked.add(i.id):picked.delete(i.id);if(!c.checked&&lingering.has(i.id)){render();return}showPicked()};c.setAttribute("aria-label","Select "+i.name);tick.append(c);
   const cl=el("button","Close","closebtn");cl.type="button";cl.onclick=()=>{more.open=false};ctl.append(v,sel,b,lg);if(members(i).length>1&&inside(i,tab)){const lv=el("button","Remove from this list");lv.type="button";lv.onclick=()=>leaveList([i.id],tab);ctl.append(lv)}more.append(ctl,cl);tick.className="tick";a.append(tick);if(side){
    const dl=el("dl");
-   for(const [label,value] of [["Role",i.role],["Age",i.age],["Gender",i.gender],["City",i.city],["Height",i.height],["Languages",i.languages],["Skills",i.skills],["Availability",availText(i)],["Contact",i.contact],["Votes",tally(i.id)],["Material",linksText(i)],["Contact log",logText(i)],["Notes",i.notes]])dl.append(el("dt",label),el("dd",value||"–"));
+   for(const [label,value] of [["Role",i.role],["Age",i.age],["Gender",i.gender],["City",i.city],["Height",i.height],["Sizes",sizeText(i)],["Languages",i.languages],["Skills",i.skills],["Availability",availText(i)],["Contact",i.contact],["Votes",tally(i.id)],["Material",linksText(i)],["Contact log",logText(i)],["Notes",i.notes]])dl.append(el("dt",label),el("dd",value||"–"));
    const opts=el("div","","row");v.textContent="Vote or comment";opts.append(sel,v,b);
    const link=more.querySelector("a");if(link)opts.append(link);
    box.replaceChildren(el("b",i.name),dl,opts);
@@ -395,7 +458,7 @@ function matRow(r){
 const readMat=()=>[...document.querySelectorAll("#mrows .mrow")].map(r=>({label:r.querySelector(".ml").value.trim(),url:r.querySelector(".mu").value.trim()})).filter(x=>x.url.startsWith("https://"));
 function drawExtra(){$("xthumbs").replaceChildren(...extra.map((src,k)=>{const w=el("span","","xt"),t=el("img"),d=el("button","✕");t.src=src;t.alt="Extra photo "+(k+1);d.type="button";d.setAttribute("aria-label","Remove photo");d.onclick=()=>{extra.splice(k,1);drawExtra()};w.append(t,d);return w}))}
 function open(i){edit=i;sure=false;focus=null;showFocus(i&&i.img&&i.img.startsWith("data:image/")?i.img:"",i?i.fx:null,i?i.fy:null);const f=$("f");f.reset();$("del").hidden=!i;$("del").textContent="Remove";
- for(const k of ["name","role","age","contact","link","avail","availFrom","availTo","notes","city","height","languages","skills","gender"])if(k!=="role")f.elements[k].value=i?i[k]||"":"";
+ for(const k of ["name","role","age","contact","link","avail","availFrom","availTo","notes","city","height","languages","skills","gender","sizeClothing","sizeShoe","chest","waist","hips"])if(k!=="role")f.elements[k].value=i?i[k]||"":"";
  fillRoles(i?i.role:$("role").value);
  const mem=i?members(i):[tab];$("lsboxes").replaceChildren(...names().map(nm=>{const l=el("label","","lbox"),c=el("input");c.type="checkbox";c.value=nm;c.checked=mem.includes(nm);l.append(c,el("span",labelOf(nm)));return l}));
  extra=i&&i.photos?[...i.photos]:[];drawExtra();$("mrows").replaceChildren(...(i&&i.links?i.links:[]).map(matRow));
@@ -404,7 +467,7 @@ async function shrink(file,maxW){shrink.focus=null;const b=await createImageBitm
  return c.toDataURL("image/jpeg",.75)}
 $("f").onsubmit=async()=>{const f=$("f"),old=edit,file=f.elements.photo.files[0];
  const x={id:old?old.id:"a"+Date.now(),status:old?old.status:tab,img:old?old.img:""};
- for(const k of ["name","role","age","contact","link","avail","availFrom","availTo","notes","city","height","languages","skills","gender"])x[k]=f.elements[k].value.trim();
+ for(const k of ["name","role","age","contact","link","avail","availFrom","availTo","notes","city","height","languages","skills","gender","sizeClothing","sizeShoe","chest","waist","hips"])x[k]=f.elements[k].value.trim();
  x.links=readMat();x.photos=extra.slice();
  let trimmed=false;while(x.photos.length&&JSON.stringify({...x,img:x.img||(old&&old.img)||""}).length>235000){x.photos.pop();trimmed=true}
  if(trimmed)setTimeout(()=>{$("msg").textContent="Some extra photos were left out to stay within the size limit."},400);
@@ -449,7 +512,7 @@ $("files").onchange=async()=>{const all=[...$("files").files],role=$("role").val
  for(const file of all){$("msg").textContent="Adding photo "+(++n)+" of "+all.length+"…";
   try{const img=await shrink(file);await save({id:"a"+Date.now()+"-"+n,name:file.name.replace(/\.[^.]+$/,"").replace(/[_-]+/g," "),role,status,img,...(shrink.focus?{fx:shrink.focus.x,fy:shrink.focus.y}:{}),age:"",contact:"",link:"",avail:"",notes:""})}catch(e){bad++}}
  $("files").value="";render();if(bad)$("msg").textContent=bad+" of "+all.length+" photos couldn’t be read. Try JPG or PNG."};
-$("view").onclick=()=>{side=!side;try{localStorage.setItem("view",side?"side":"grid")}catch(e){}render()};
+$("view").onclick=()=>{viewMode=viewMode==="grid"?"side":"grid";try{localStorage.setItem("view",viewMode)}catch(e){}render()};
 $("all").onclick=()=>{const boxes=[...document.querySelectorAll(".tick input")],on=!boxes.every(c=>c.checked);boxes.forEach(c=>{if(c.checked!==on)c.click()})};
 $("rm").onclick=async()=>{const b=$("rm");if(!b.textContent.startsWith("Yes")){b.textContent="Yes, remove "+picked.size+" for the whole team";return}
  const gone=items.filter(i=>picked.has(i.id));picked.clear();render();await removeActors(gone)};
@@ -508,10 +571,31 @@ async function drawActivity(){
  $("actlist").replaceChildren(...(rows.length?rows:[{text:"Nothing yet.",at:""}]).map(x=>{const d=el("p",(x.at?new Date(x.at).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+" · ":"")+(x.by?((names[x.by]&&names[x.by].name)||"A colleague")+" "+x.text:x.text));d.style.margin="0 0 6px";return d}))}
 $("actbtn").onclick=()=>{$("actbtn").closest("details").open=false;drawActivity();$("actdlg").showModal()};
 $("actclose").onclick=()=>$("actdlg").close();
+$("import").onclick=()=>{$("import").closest("details").open=false;$("imfile").value="";$("impaste").value="";showImport(1);$("imdlg").showModal()};
+$("imcancel").onclick=$("imcancel2").onclick=()=>$("imdlg").close();
+$("imback").onclick=()=>showImport(1);
+$("imnext").onclick=async()=>{
+ const f=$("imfile").files[0];let text=$("impaste").value;
+ if(f)text=await f.text();
+ importTable=parseCSV(text);
+ if(importTable.length<2){$("msg").textContent="I couldn’t find a header row plus at least one person. Check the file or the pasted cells.";return}
+ drawImportMap();showImport(2)};
+$("imgo").onclick=async()=>{
+ const head=importTable[0],map=[...document.querySelectorAll("#immap select")].map(x=>x.value);
+ if(!map.some(v=>v==="name"||v==="first")){$("msg").textContent="Choose which column holds the name (or first name).";return}
+ const opts={list:$("imlist").value,role:$("imrole").value},have=new Set(items.map(i=>i.name.trim().toLowerCase()));
+ const made=[];let skipped=0,blank=0;
+ for(const row of importTable.slice(1,301)){const a=buildActor(row,head,map,opts);if(!a){blank++;continue}
+  const k=a.name.toLowerCase();if($("imdup").checked&&have.has(k)){skipped++;continue}have.add(k);made.push(a)}
+ $("imdlg").close();quiet=true;let n=0;const stamp0=Date.now();
+ for(const a of made){a.id="a"+stamp0+"-"+(++n);$("msg").textContent="Importing "+n+" of "+made.length+"…";await save(a)}
+ quiet=false;if(made.length)logAct("imported "+made.length+" actor"+(made.length>1?"s":"")+" from a spreadsheet");
+ render();$("msg").textContent="Imported "+made.length+" actor"+(made.length===1?"":"s")+(skipped?", skipped "+skipped+" already on the board":"")+(blank?", ignored "+blank+" rows without a name":"")+". Add photos by editing each actor.";
+};
 $("pdf").onclick=()=>exportPdf(lastList,lastTitle);
 $("pdfsel").onclick=()=>exportPdf(lastList.filter(i=>picked.has(i.id)),"Selected actors");
 $("role").onchange=render;const setEgg=off=>{document.documentElement.dataset.egg=off?"off":"on";if(off)document.querySelectorAll(".pack").forEach(n=>n.remove())};
-let eggOff=false;try{eggOff=localStorage.getItem("egg")==="off"}catch(e){}setEgg(eggOff);
+let eggOff=true;try{eggOff=localStorage.getItem("egg")!=="on"}catch(e){}setEgg(eggOff);
 const LYNCH=["Keep your eye on the donut, not on the hole.", "Negativity is the enemy of creativity.", "If you want to catch the big fish, you’ve got to go deeper.", "Stay true to yourself. Let your voice ring out…", "Desire for an idea is like bait.", "Never turn down a good idea, but never take a bad idea.", "New mysteries. New day. Fresh doughnuts.", "The more unknowable the mystery, the more beautiful it is.", "Even a bad cup of coffee is better than no coffee at all.", "I just like going into strange worlds.", "I like to remember things my own way.", "We can go into a room and walk into a dream.", "There’s a safety in thinking in a diner.", "I love daydreaming and dream logic and the way dreams go.", "The thing about meditation is: you become more and more you.", "Intuition is the key to everything, in painting, filmmaking, business – everything."];
 let lastQuote=-1;
 function lynchQuote(){
@@ -660,11 +744,11 @@ try{me=localStorage.getItem("casting_device_id")||crypto.randomUUID();localStora
 })();
 $("drink").onclick=()=>{if(document.querySelector(".cheers"))return;const c=el("div","Negroni time!","cheers");c.setAttribute("role","status");document.body.append(c);setTimeout(()=>c.remove(),3000)};
 document.querySelectorAll("dialog").forEach(d=>{let out=false;const outside=e=>{const r=d.getBoundingClientRect();return e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)};d.onpointerdown=e=>{out=outside(e)};d.onclick=e=>{if(out&&outside(e))d.close()}});
-const LOOKS={brat:"brat",v1:"v1 pink",v3:"v3 office 1997"};
+const LOOKS={brat:"brat",v1:"v1 pink",v3:"v3 office 1997",mag:"magazine"};
 const setLook=v=>{if(!LOOKS[v])v="brat";document.documentElement.dataset.look=v;$("look").textContent="Look: "+LOOKS[v]};
 let look="brat";try{look=localStorage.getItem("look")||look}catch(e){}
 setLook(look);
-$("look").onclick=()=>{look=look==="brat"?"v1":look==="v1"?"v3":"brat";try{localStorage.setItem("look",look)}catch(e){}setLook(look)};
+$("look").onclick=()=>{look=look==="brat"?"v1":look==="v1"?"v3":look==="v3"?"mag":"brat";try{localStorage.setItem("look",look)}catch(e){}setLook(look);render()};
 function dropPack(){
  if(eggOff)return;
  if(document.hidden||matchMedia("(prefers-reduced-motion:reduce)").matches)return;
